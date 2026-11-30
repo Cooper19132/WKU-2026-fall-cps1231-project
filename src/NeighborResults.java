@@ -17,13 +17,14 @@ import java.awt.image.BufferedImage;
  */
 public class NeighborResults {
 
+    private static final int GRID_SIZE = 8;
+    private static final int FEATURE_MAX_VALUE = 16;
+    private static final int PREVIEW_SIZE = 96;
+    private static final int PANEL_GAP = 12;
+
     /**
-     * normalized 是32×32的处理结果，features 是它对应的64个特征。
-     * normalized is the processed 32x32 image; features contains its 64 features.
-     * k 必须满足 1 <= k <= samples.length；标签在0～9之间。
-     * Requires 1 <= k <= samples.length and labels in 0-9.
-     * 弹窗关闭后返回预测数字，不是样本下标，也不是票数。
-     * After the dialog closes, return the predicted digit, not a sample index or vote count.
+     * 使用同一批最近邻完成投票并弹窗展示；关闭后返回预测数字（0～9）。
+     * Vote and display with the same nearest neighbors; returns the predicted digit (0-9).
      */
     public static int showResults(
             JFrame window,
@@ -33,43 +34,27 @@ public class NeighborResults {
             int[] labels,
             int k) {
 
-        // 计算距离，找到最近的 K 个样本
-        // Calculate distances and find the K nearest samples.
-        int[] distances =
-                Main.calculateDistances(features, samples);
-
-        int[] nearestIndices =
-                Main.findNearestIndices(distances, k);
-
-        // 直接使用这些邻居投票，保证展示与预测一致
-        // Vote with these same neighbors so the display matches the prediction.
-        int[] votes =
-                Main.countVotes(nearestIndices, labels, k);
-
+        int[] distances = Main.calculateDistances(features, samples);
+        int[] nearestIndices = Main.findNearestIndices(distances, k);
+        int[] votes = Main.countVotes(nearestIndices, labels, k);
         int prediction = Main.findMostVotedLabel(votes);
 
-        // 第一列显示自己的手写图片，其余列显示邻居
-        // Show the drawing first, followed by the neighbors.
-        JPanel results = new JPanel(
-                new GridLayout(1, k + 1, 12, 0)
-        );
+        // 第一列显示手写笔迹，后续各列依次显示 K 个最近邻。
+        // First column shows the processed drawing; remaining columns show the K neighbors.
+        JPanel resultsPanel = new JPanel(new GridLayout(1, k + 1, PANEL_GAP, 0));
 
-        results.add(createImagePanel(
-                "<html><center>你的笔迹（处理后）<br>Your processed drawing</center></html>",
+        resultsPanel.add(createImagePanel(
+                toBilingualHtml("你的笔迹（处理后）", "Your processed drawing"),
                 normalized,
                 "预测 / Prediction: " + prediction
         ));
 
         for (int i = 0; i < k; i++) {
-            // i 是邻居的排名位置，sampleIndex 才是参考数据中的原始下标。
-            // i is a neighbor position; sampleIndex is its original reference-data index.
             int sampleIndex = nearestIndices[i];
+            BufferedImage sampleImage = sampleToImage(samples[sampleIndex]);
 
-            BufferedImage sampleImage =
-                    sampleToImage(samples[sampleIndex]);
-
-            results.add(createImagePanel(
-                    "<html><center>最近邻 / Neighbor " + (i + 1) + "</center></html>",
+            resultsPanel.add(createImagePanel(
+                    toBilingualHtml("最近邻 " + (i + 1), "Neighbor " + (i + 1)),
                     sampleImage,
                     "<html><center>"
                             + "真实标签 / Label: " + labels[sampleIndex]
@@ -81,7 +66,7 @@ public class NeighborResults {
 
         JOptionPane.showMessageDialog(
                 window,
-                results,
+                resultsPanel,
                 "预测 / Prediction: " + prediction + " | 邻居数 / Neighbors K = " + k,
                 JOptionPane.PLAIN_MESSAGE
         );
@@ -89,25 +74,18 @@ public class NeighborResults {
         return prediction;
     }
 
-    // 把64个0～16的特征还原成8×8灰度示意图，无法恢复原始笔迹的精确位置。
-    // Render 64 values in 0-16 as an 8x8 grayscale approximation, not the exact original strokes.
+    /**
+     * 把 64 个 0～16 的特征还原为 8×8 灰度示意图，仅用于可视化参考样本的块密度分布。
+     * Render 64 values in 0-16 as an 8x8 grayscale approximation of block intensities.
+     */
     public static BufferedImage sampleToImage(int[] features) {
-        BufferedImage image = new BufferedImage(
-                8, 8, BufferedImage.TYPE_INT_RGB
-        );
+        BufferedImage image = new BufferedImage(GRID_SIZE, GRID_SIZE, BufferedImage.TYPE_INT_RGB);
 
-        for (int row = 0; row < 8; row++) {
-            for (int col = 0; col < 8; col++) {
-                // 按行展开：第0行占下标0～7，第1行占8～15，最后一个下标为63。
-                // Row-major order: row 0 uses 0-7, row 1 uses 8-15, and the final index is 63.
-                int value = features[row * 8 + col];
-
-                // 特征0显示为白色，特征16显示为黑色
-                // Feature 0 is white; feature 16 is black.
-                int gray = 255 - value * 255 / 16;
-
+        for (int row = 0; row < GRID_SIZE; row++) {
+            for (int col = 0; col < GRID_SIZE; col++) {
+                int value = Math.max(0, Math.min(FEATURE_MAX_VALUE, features[row * GRID_SIZE + col]));
+                int gray = 255 - value * 255 / FEATURE_MAX_VALUE;
                 Color color = new Color(gray, gray, gray);
-
                 image.setRGB(col, row, color.getRGB());
             }
         }
@@ -115,34 +93,28 @@ public class NeighborResults {
         return image;
     }
 
-    // 创建包含标题、图片和说明的小面板；放大仅用于显示，不参与距离计算。
-    // Build a title/image/detail panel; enlargement is display-only and does not affect distance.
-    public static JPanel createImagePanel(
-            String title,
-            BufferedImage image,
-            String detail) {
-
+    public static JPanel createImagePanel(String title, BufferedImage image, String detail) {
         JPanel panel = new JPanel(new BorderLayout(0, 8));
 
-        JLabel titleLabel = new JLabel(
-                title, SwingConstants.CENTER
-        );
-
-        Image enlarged = image.getScaledInstance(
-                96, 96, Image.SCALE_REPLICATE
-        );
-
+        JLabel titleLabel = new JLabel(title, SwingConstants.CENTER);
+        Image enlarged = image.getScaledInstance(PREVIEW_SIZE, PREVIEW_SIZE, Image.SCALE_REPLICATE);
         JLabel imageLabel = new JLabel(new ImageIcon(enlarged));
+        JLabel detailLabel = new JLabel(detail, SwingConstants.CENTER);
 
-        JLabel detailLabel = new JLabel(
-                detail, SwingConstants.CENTER
+        detailLabel.setToolTipText(
+                "<html>标签为真实数字；平方距离越小表示特征越接近。<br>"
+                        + "Labels are true digits; smaller squared distances mean closer features.<br>"
+                        + "距离不是置信度或正确率 / Distance is not confidence or accuracy.</html>"
         );
-        detailLabel.setToolTipText("<html>标签为真实数字；平方距离越小表示特征越接近。<br>Labels are true digits; smaller squared distances mean closer features.<br>距离不是置信度或正确率 / Distance is not confidence or accuracy.</html>");
 
         panel.add(titleLabel, BorderLayout.NORTH);
         panel.add(imageLabel, BorderLayout.CENTER);
         panel.add(detailLabel, BorderLayout.SOUTH);
 
         return panel;
+    }
+
+    private static String toBilingualHtml(String zh, String en) {
+        return "<html><center>" + zh + "<br>" + en + "</center></html>";
     }
 }
