@@ -3,12 +3,7 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 
 /**
- * 图片转特征：查找笔迹 → 保持比例缩放并居中 → 按区域统计笔画像素。
- * Image-to-feature pipeline: find ink, resize proportionally and center, then count ink per block.
- * 使用黑色笔迹、白色背景；64个特征的排列和取值范围与参考数据对应。
- * Use black ink on white; the 64 features follow the reference data order and value range.
- * 当前居中和缩放是本项目的简化处理，不完全复现 UCI 的原始预处理。
- * Centering and scaling are simplified here and do not fully reproduce UCI preprocessing.
+ * 图片转特征：查找笔迹 → 等比例缩放并居中 → 按 8×8 区域统计笔画像素，生成 64 个特征。
  */
 public class ImageProcessor {
 
@@ -21,7 +16,6 @@ public class ImageProcessor {
 
     /**
      * 返回笔迹包围盒 {minX, minY, width, height}；若画板为空则返回 null。
-     * Return ink bounds {minX, minY, width, height}, or null if no ink is found.
      */
     public static int[] findInkBounds(BufferedImage image) {
         int minX = image.getWidth();
@@ -44,8 +38,7 @@ public class ImageProcessor {
             return null;
         }
 
-        // 两端下标均包含在范围内，因此宽高需加一。
-        // Both endpoints are inclusive, so add one to span width and height.
+        // 两端坐标均包含在范围内，因此宽高加一
         int width = maxX - minX + 1;
         int height = maxY - minY + 1;
 
@@ -53,14 +46,9 @@ public class ImageProcessor {
     }
 
     /**
-     * 将笔迹裁剪、等比例缩放并居中到 32×32 白底黑字图片中。
-     * Crop, proportionally resize, and center ink into a 32x32 black-on-white image.
+     * 裁剪笔迹，等比例缩放并居中到 32×32 白底黑字图片中。
      */
     public static BufferedImage normalize(BufferedImage image, int[] bounds) {
-        if (bounds == null || bounds.length < 4 || bounds[2] <= 0 || bounds[3] <= 0) {
-            throw new IllegalArgumentException("无效的笔迹边界 / Invalid ink bounds");
-        }
-
         int x = bounds[0];
         int y = bounds[1];
         int width = bounds[2];
@@ -68,8 +56,7 @@ public class ImageProcessor {
 
         BufferedImage cropped = image.getSubimage(x, y, width, height);
 
-        // 长边缩放到 28，在 32×32 画布四周保留边距；极细笔画至少保留 1 像素。
-        // Scale the longer side to 28 to leave a margin within 32x32; keep at least 1 pixel.
+        // 长边缩放到 28，在 32×32 画布四周保留边距；极细笔画至少保留 1 像素
         double scale = (double) MAX_SCALED_DIMENSION / Math.max(width, height);
         int newWidth = Math.max(1, (int) Math.round(width * scale));
         int newHeight = Math.max(1, (int) Math.round(height * scale));
@@ -91,24 +78,15 @@ public class ImageProcessor {
     }
 
     /**
-     * 将 32×32 归一化图片按 8×8 个 4×4 区域统计笔画像素数，展开为 64 个特征（取值 0～16）。
-     * Count ink pixels in 8x8 blocks of 4x4 from a 32x32 image, returning 64 row-major features (0-16).
+     * 将 32×32 图片按 8×8 个 4×4 区域统计笔画像素，展开为 64 个特征（0～16）。
      */
     public static int[] toFeatures(BufferedImage image) {
-        if (image.getWidth() < TARGET_SIZE || image.getHeight() < TARGET_SIZE) {
-            throw new IllegalArgumentException(
-                    "输入图片尺寸至少应为 32x32 / Input image must be at least 32x32"
-            );
-        }
-
         int[] features = new int[FEATURE_COUNT];
-
         for (int row = 0; row < GRID_SIZE; row++) {
             for (int col = 0; col < GRID_SIZE; col++) {
                 features[row * GRID_SIZE + col] = countBlockInk(image, row, col);
             }
         }
-
         return features;
     }
 
@@ -124,15 +102,12 @@ public class ImageProcessor {
                 }
             }
         }
-
         return inkCount;
     }
 
     private static boolean isInkPixel(int rgb) {
-        int red = (rgb >> 16) & 255;
-        int green = (rgb >> 8) & 255;
-        int blue = rgb & 255;
-        int brightness = (red + green + blue) / 3;
+        Color color = new Color(rgb);
+        int brightness = (color.getRed() + color.getGreen() + color.getBlue()) / 3;
         return brightness < INK_BRIGHTNESS_THRESHOLD;
     }
 }

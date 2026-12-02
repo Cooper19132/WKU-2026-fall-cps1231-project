@@ -9,16 +9,13 @@ import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 
 /**
- * 手写画板：接收鼠标事件，把笔迹保存在图片中，供 ImageProcessor 读取。
- * Drawing canvas: receive mouse events and store strokes in an image for ImageProcessor.
+ * 手写画板：接收鼠标事件，把笔迹保存在 320×320 图片中供特征提取。
  */
 public class DrawingPanel extends JPanel {
 
     private static final int CANVAS_SIZE = 320;
     private static final int BRUSH_WIDTH = 18;
 
-    // 用图片保存笔迹，确保窗口重绘时笔迹不会消失。
-    // Store strokes in an image so repainting does not erase them.
     private final BufferedImage image =
             new BufferedImage(CANVAS_SIZE, CANVAS_SIZE, BufferedImage.TYPE_INT_RGB);
 
@@ -47,8 +44,7 @@ public class DrawingPanel extends JPanel {
             }
         };
 
-        // 按下与拖动属于不同事件类型，需分别注册同一个处理器。
-        // Press and drag are distinct event types; register the handler for both.
+        // 按下与拖动属于不同事件类型，需分别注册同一个处理器
         addMouseListener(mouseHandler);
         addMouseMotionListener(mouseHandler);
     }
@@ -76,10 +72,6 @@ public class DrawingPanel extends JPanel {
         repaint();
     }
 
-    /**
-     * 返回原图片供只读提取特征；清空与绘画仍由画板负责。
-     * Return the backing image for read-only feature extraction; the canvas owns drawing and clearing.
-     */
     public BufferedImage getImage() {
         return image;
     }

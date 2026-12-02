@@ -12,8 +12,7 @@ import java.awt.Image;
 import java.awt.image.BufferedImage;
 
 /**
- * 展示预测结果以及实际参与投票的参考样本，帮助解释 K近邻的判断过程。
- * Show predictions and the reference samples that actually voted, explaining KNN decisions.
+ * 展示预测结果以及实际参与投票的 K 个最近邻参考样本。
  */
 public class NeighborResults {
 
@@ -23,8 +22,7 @@ public class NeighborResults {
     private static final int PANEL_GAP = 12;
 
     /**
-     * 使用同一批最近邻完成投票并弹窗展示；关闭后返回预测数字（0～9）。
-     * Vote and display with the same nearest neighbors; returns the predicted digit (0-9).
+     * 使用同一批最近邻完成投票并弹窗展示，关闭后返回预测数字（0～9）。
      */
     public static int showResults(
             JFrame window,
@@ -39,8 +37,7 @@ public class NeighborResults {
         int[] votes = Main.countVotes(nearestIndices, labels, k);
         int prediction = Main.findMostVotedLabel(votes);
 
-        // 第一列显示手写笔迹，后续各列依次显示 K 个最近邻。
-        // First column shows the processed drawing; remaining columns show the K neighbors.
+        // 第一列显示手写笔迹，后续各列依次显示 K 个最近邻
         JPanel resultsPanel = new JPanel(new GridLayout(1, k + 1, PANEL_GAP, 0));
 
         resultsPanel.add(createImagePanel(
@@ -75,8 +72,7 @@ public class NeighborResults {
     }
 
     /**
-     * 把 64 个 0～16 的特征还原为 8×8 灰度示意图，仅用于可视化参考样本的块密度分布。
-     * Render 64 values in 0-16 as an 8x8 grayscale approximation of block intensities.
+     * 把 64 个 0～16 的特征还原为 8×8 灰度示意图，用于可视化参考样本的块密度分布。
      */
     public static BufferedImage sampleToImage(int[] features) {
         BufferedImage image = new BufferedImage(GRID_SIZE, GRID_SIZE, BufferedImage.TYPE_INT_RGB);
@@ -114,7 +110,7 @@ public class NeighborResults {
         return panel;
     }
 
-    private static String toBilingualHtml(String zh, String en) {
+    public static String toBilingualHtml(String zh, String en) {
         return "<html><center>" + zh + "<br>" + en + "</center></html>";
     }
 }
