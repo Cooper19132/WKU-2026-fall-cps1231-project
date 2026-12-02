@@ -10,7 +10,7 @@ A first-year Java course project that recognizes single handwritten digits using
 - **数字识别 / Digit recognition**：比较64个特征的平方欧氏距离，由 K 个邻居投票预测0～9。Compare 64 features using squared Euclidean distance and predict 0-9 by K-neighbor voting.
 - **手写交互 / Drawing controls**：书写、识别、清空重写；空白画板会提示先书写。Draw, recognize, and clear; an empty canvas prompts the user to write first.
 - **结果解释 / Result explanation**：展示处理后的笔迹、参与投票的邻居、真实标签及平方距离。Show the processed drawing, voting neighbors, true labels, and squared distances.
-- **双语提示 / Bilingual guidance**：界面、悬停提示、控制台输出及代码注释均提供中英文对照。The interface, tooltips, console output, and code comments include Chinese and English.
+- **双语提示 / Bilingual guidance**：界面、悬停提示和控制台输出提供中英文对照。The interface, tooltips, and console output include Chinese and English.
 
 ## 在 IDEA 中运行 / Run in IntelliJ IDEA
 
@@ -35,6 +35,10 @@ The default is three neighbors (K=3). Smaller squared distances indicate closer 
 
 Run `Main.main` for console evaluation. The reference set has 3,823 samples and the separate test set has 1,797 samples. The current K=3 implementation achieves **97.83%** test accuracy.
 
+控制台还用一组固定距离检查最近邻排序，预期输出的下标为 `1 3 4`。这项自检固定取三个邻居。
+
+The console also checks neighbor ordering with a fixed distance array. This check always selects three neighbors and expects the indices `1 3 4`.
+
 该结果不代表画板手写输入的正确率。当前目标为单个0～9数字；空白画板会被拦截，其他输入仍可能得到一个数字预测。
 
 This result does not measure accuracy on canvas drawings. The application targets single digits 0-9. It rejects blank drawings; other inputs may still receive a digit prediction.
@@ -48,9 +52,9 @@ data/optical+recognition+of+handwritten+digits/
 └── optdigits.names  数据说明 / Dataset description
 ```
 
-每行包含64个0～16的整数特征和最后一列的0～9标签，以逗号分隔；不含标题、空白行或缺失值。加载方法假设文件满足这些条件。
+每条样本占一行，以逗号分隔。前 64 项为取值 0～16 的整数特征，最后一项为取值 0～9 的数字标签。加载时会跳过空白行。样本文件应直接从数据行开始，并为每一列提供整数值。
 
-Each row contains 64 integer features in 0-16 followed by a label in 0-9, separated by commas. The loader assumes no header, blank lines, or missing values.
+Each sample occupies one comma-separated row with 64 integer features in 0–16 followed by a digit label in 0–9. The loader skips blank lines. Start the file with a data row and provide an integer for every column.
 
 `Main` 与 `DigitRecognizerUI` 分别设置了数据路径。参考样本用于预测，测试标签只在预测后核对，不能作为输入特征。
 
@@ -90,9 +94,9 @@ Each row contains 64 integer features in 0-16 followed by a label in 0-9, separa
 | `labels[nearestIndices[0]]` | 最近样本的数字标签 | Digit label of the nearest sample |
 | `votes[7]` | 数字7得到的票数 | Vote count for digit 7 |
 
-建议从 `Main.predict` 开始，逐个阅读它调用的小方法，再读图片处理和按钮响应。代码中的双语注释解释参数约束和实现细节，README 说明整体使用方式与结构。
+建议从 `Main.predict` 开始，逐个阅读它调用的小方法，再读图片处理和按钮响应。源码中的中文注释说明关键算法和下标关系。
 
-Start with `Main.predict`, follow its helper methods, then read image processing and button callbacks. Bilingual code comments explain contracts and implementation details; this README describes overall use and structure.
+Start with `Main.predict`, follow its helper methods, then read the image processing and button callbacks. Chinese source comments explain the key algorithms and how the indices relate to each other.
 
 ## 常见问题与现场修改 / Troubleshooting and live changes
 
@@ -101,14 +105,14 @@ Start with `Main.predict`, follow its helper methods, then read image processing
 | 找不到文件 / File not found | 核对文件名、大小写、工作目录和入口中的路径 | Check filenames, case, working directory, and the entry point's data path |
 | 类声明相关报错 / Declaration error | 检查多余的 `}`；方法应在类内、彼此并列 | Check extra closing braces; methods belong inside the class, not inside each other |
 | 数组越界 / Array bounds | 长度 n 的合法下标是0～n−1；K是数量，允许等于样本数 | Valid indices are 0 through n-1; K is a count and may equal the sample count |
-| 修改 K / Change K | 修改 `NeighborResults.showResults` 调用的最后一个参数；改标题不影响算法 | Change the final argument to `NeighborResults.showResults`; titles do not control voting |
+| 修改 K / Change K | 界面识别修改 `DigitRecognizerUI.DEFAULT_K`，控制台评估修改 `Main.DEFAULT_K` | Change `DigitRecognizerUI.DEFAULT_K` for recognition in the GUI and `Main.DEFAULT_K` for console evaluation |
 | 平票 / Vote tie | 现有代码从小到大扫描并使用 `>`，选择较小数字 | The ascending scan with `>` retains the smaller digit |
 | 识别错误 / Wrong prediction | 查看预处理图片、邻居、特征、距离和标签对应关系 | Inspect preprocessing, neighbors, features, distances, and label associations |
 | 相同距离 / Equal distances | 局部选择排序不保证保持原始顺序 | Partial selection sort does not preserve original order for distance ties |
 
-`readFirstLine` 和 `sortIndicesByDistance` 保留作学习对照，当前完整识别流程不调用它们。每个特征对应一个4×4区域的笔画像素数；参考样本图片只能还原区域深浅，不能恢复原始笔迹的精确位置。
+每个特征对应一个 4×4 区域的笔画像素数。参考样本的灰度示意图显示各区域的笔迹密度。
 
-`readFirstLine` and `sortIndicesByDistance` remain as learning examples and are not used by the current recognition flow. Each feature counts ink in a 4×4 block; reference previews reconstruct block intensity, not the exact original strokes.
+Each feature counts ink pixels in a 4×4 block. Grayscale reference previews show the ink density in each block.
 
 ## 数据来源与授权 / Dataset attribution and license
 
